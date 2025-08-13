@@ -35,7 +35,7 @@ async function runAssistantWorkflow(messageContent) {
 
 // Function to remove source information from the response
 function cleanResponse(response) {
-  return response.replace(/\s*\[.*?\]/g, '').trim();
+  return response.replace(/\[.*?\]/g, '').trim();
 }
 
 export default async (req, res) => {
