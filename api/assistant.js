@@ -71,7 +71,6 @@ export default async (req, res) => {
 // --- API Helper Functions (unchanged) ---
 
 async function createThread() {
-  // ... (unchanged)
   const response = await fetch("https://api.openai.com/v1/threads", {
     method: "POST",
     headers: {
@@ -80,11 +79,15 @@ async function createThread() {
       "OpenAI-Beta": "assistants=v2"
     }
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error creating thread: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
 async function addMessage(threadId, content) {
-  // ... (unchanged)
   const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/messages`, {
     method: "POST",
     headers: {
@@ -94,11 +97,15 @@ async function addMessage(threadId, content) {
     },
     body: JSON.stringify({ role: "user", content: content })
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error adding message: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
 async function createRun(threadId, assistantId) {
-  // ... (unchanged)
   const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/runs`, {
     method: "POST",
     headers: {
@@ -108,11 +115,15 @@ async function createRun(threadId, assistantId) {
     },
     body: JSON.stringify({ assistant_id: assistantId })
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error creating run: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
 async function pollRunStatus(threadId, runId) {
-  // ... (unchanged)
   let runStatus;
   
   console.log("Polling run status...");
@@ -127,6 +138,12 @@ async function pollRunStatus(threadId, runId) {
       }
     });
     
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`OpenAI API Error during polling: ${response.status} - ${errorText}`);
+      throw new Error(`OpenAI API Error during polling: ${response.status}`);
+    }
+
     const run = await response.json();
     runStatus = run.status;
     console.log(`Current run status: ${runStatus}`);
@@ -142,7 +159,6 @@ async function pollRunStatus(threadId, runId) {
 }
 
 async function retrieveMessages(threadId) {
-  // ... (unchanged)
   const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/messages`, {
     method: "GET",
     headers: {
@@ -150,7 +166,11 @@ async function retrieveMessages(threadId) {
       "OpenAI-Beta": "assistants=v2"
     }
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error retrieving messages: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
-// Note: The `displayMessages` function is no longer needed in this serverless context as the response is returned.
