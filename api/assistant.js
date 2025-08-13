@@ -1,13 +1,6 @@
-// This file is a Vercel Serverless Function
-// Place this file inside a folder named `api` at the root of your project.
-
-// --- Configuration ---
-// For Vercel, it is best practice to store the API key as an environment variable.
 const apiKey = process.env.OPENAI_API_KEY; 
 const assistantId = "asst_5jQQ3lB1NLi0YfM4WDcnhxHO"; 
 
-// The 'fetch' API is native to browsers. This check ensures the code
-// is compatible with Node.js environments like Vercel.
 if (typeof fetch === 'undefined') {
   try {
     globalThis.fetch = require('node-fetch');
@@ -16,12 +9,6 @@ if (typeof fetch === 'undefined') {
   }
 }
 
-// --- Main Function to Execute the Workflow ---
-/**
- * Runs the complete Assistants API workflow.
- * @param {string} messageContent The message to send to the assistant.
- * @returns {string} The assistant's final response.
- */
 async function runAssistantWorkflow(messageContent) {
   try {
     const thread = await createThread();
@@ -38,7 +25,7 @@ async function runAssistantWorkflow(messageContent) {
 
     const messages = await retrieveMessages(threadId);
     const assistantMessage = messages.data.find(msg => msg.role === 'assistant');
-    return assistantMessage.content[0].text.value;
+    return cleanResponse(assistantMessage.content[0].text.value);
 
   } catch (error) {
     console.error("An error occurred during the workflow:", error);
@@ -46,9 +33,12 @@ async function runAssistantWorkflow(messageContent) {
   }
 }
 
-// --- Vercel Serverless Function Entry Point ---
+// Function to remove source information from the response
+function cleanResponse(response) {
+  return response.replace(/\s*\[.*?\]/g, '').trim();
+}
+
 export default async (req, res) => {
-  // We expect the message to be in the request body as JSON.
   const { message } = req.body;
 
   if (!message) {
@@ -60,18 +50,14 @@ export default async (req, res) => {
     const assistantResponse = await runAssistantWorkflow(message);
     console.log("Workflow completed. Sending response.");
     
-    // Send the assistant's final response back as JSON.
     return res.status(200).json({ response: assistantResponse });
   } catch (error) {
     console.error("Failed to run the workflow:", error);
     return res.status(500).json({ error: error.message });
   }
-};
-
-// --- API Helper Functions (unchanged) ---
+}
 
 async function createThread() {
-  // ... (unchanged)
   const response = await fetch("https://api.openai.com/v1/threads", {
     method: "POST",
     headers: {
@@ -80,11 +66,15 @@ async function createThread() {
       "OpenAI-Beta": "assistants=v2"
     }
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error creating thread: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
 async function addMessage(threadId, content) {
-  // ... (unchanged)
   const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/messages`, {
     method: "POST",
     headers: {
@@ -94,11 +84,15 @@ async function addMessage(threadId, content) {
     },
     body: JSON.stringify({ role: "user", content: content })
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error adding message: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
 async function createRun(threadId, assistantId) {
-  // ... (unchanged)
   const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/runs`, {
     method: "POST",
     headers: {
@@ -108,17 +102,21 @@ async function createRun(threadId, assistantId) {
     },
     body: JSON.stringify({ assistant_id: assistantId })
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error creating run: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
 
 async function pollRunStatus(threadId, runId) {
-  // ... (unchanged)
   let runStatus;
   
   console.log("Polling run status...");
 
   do {
-    await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds
+    await new Promise(resolve => setTimeout(resolve, 3000));
     const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/runs/${runId}`, {
       method: "GET",
       headers: {
@@ -127,6 +125,12 @@ async function pollRunStatus(threadId, runId) {
       }
     });
     
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`OpenAI API Error during polling: ${response.status} - ${errorText}`);
+      throw new Error(`OpenAI API Error during polling: ${response.status}`);
+    }
+
     const run = await response.json();
     runStatus = run.status;
     console.log(`Current run status: ${runStatus}`);
@@ -142,7 +146,6 @@ async function pollRunStatus(threadId, runId) {
 }
 
 async function retrieveMessages(threadId) {
-  // ... (unchanged)
   const response = await fetch(`https://api.openai.com/v1/threads/${threadId}/messages`, {
     method: "GET",
     headers: {
@@ -150,7 +153,10 @@ async function retrieveMessages(threadId) {
       "OpenAI-Beta": "assistants=v2"
     }
   });
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`Error retrieving messages: ${response.status} - ${errorText}`);
+    throw new Error(`OpenAI API Error: ${response.status}`);
+  }
   return response.json();
 }
-
-// Note: The `displayMessages` function is no longer needed in this serverless context as the response is returned.
